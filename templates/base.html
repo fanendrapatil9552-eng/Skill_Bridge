@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="SkillBridge AI analyzes resumes and provides career guidance.">
+    <title>{% block title %}SkillBridge AI{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header class="site-header">
+        <nav class="navbar" aria-label="Main navigation">
+            <a class="brand" href="{{ url_for('home') }}" aria-label="SkillBridge home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 40 40" role="img">
+                        <path d="M20 3 35 11.5v17L20 37 5 28.5v-17L20 3Z"></path>
+                        <path d="m14 21 4 4 8-10"></path>
+                    </svg>
+                </span>
+                <span>Skill<span>Bridge</span></span>
+            </a>
+
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">
+                <span></span><span></span><span></span>
+                <span class="sr-only">Toggle navigation</span>
+            </button>
+
+            <div class="nav-links" id="nav-links">
+                <a href="{{ url_for('home') }}" class="nav-link">Home</a>
+                <a href="{{ url_for('home') }}#features" class="nav-link">Features</a>
+                {% if g.user %}
+                    <a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a>
+                    <a href="{{ url_for('upload_resume') }}" class="nav-button">Analyze Resume</a>
+                    <form class="nav-logout-form" action="{{ url_for('logout') }}" method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="nav-button" type="submit">Log out</button>
+                    </form>
+                {% else %}
+                    <a href="{{ url_for('login') }}" class="nav-link">Log in</a>
+                    <a href="{{ url_for('register') }}" class="nav-button">Create account</a>
+                {% endif %}
+            </div>
+        </nav>
+    </header>
+
+    <main>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-container" role="status" aria-live="polite">
+                    {% for category, message in messages %}
+                        <div class="flash-message flash-{{ category }}">
+                            <span>{{ message }}</span>
+                            <button type="button" class="flash-close" aria-label="Dismiss notification">&times;</button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <a class="brand footer-brand" href="{{ url_for('home') }}">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 40 40">
+                        <path d="M20 3 35 11.5v17L20 37 5 28.5v-17L20 3Z"></path>
+                        <path d="m14 21 4 4 8-10"></path>
+                    </svg>
+                </span>
+                <span>Skill<span>Bridge</span></span>
+            </a>
+            <p>Intelligent career and skill gap guidance powered by AI.</p>
+            <p class="footer-copy">&copy; {{ 2026 }} SkillBridge AI. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}" defer></script>
+</body>
+</html>

@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+
+{% block title %}Resume Analysis - SkillBridge AI{% endblock %}
+
+{% block content %}
+<section class="analysis-shell">
+    <div class="analysis-page-container">
+        {% if latest_analysis %}
+            {% set matched_count = latest_analysis.matched_skills|length %}
+            {% set missing_count = latest_analysis.missing_skills|length %}
+            {% set total_required = matched_count + missing_count %}
+            {% set match_score = latest_analysis.match_percentage|default(0, true)|float %}
+            {% set matched_percentage = (matched_count / total_required * 100) if total_required else 0 %}
+            {% set missing_percentage = (missing_count / total_required * 100) if total_required else 0 %}
+            <header class="analysis-header">
+                <div>
+                    <span class="dashboard-kicker">Resume intelligence report</span>
+                    <h1>{{ latest_analysis.career_role }} Analysis</h1>
+                    <p>
+                        {% if latest_resume %}{{ latest_resume.filename }}{% else %}Latest saved resume{% endif %}
+                        {% if latest_analysis.created_at %} - {{ latest_analysis.created_at }}{% endif %}
+                    </p>
+                </div>
+                <a class="primary-button" href="{{ url_for('home') }}#upload">
+                    Analyze Another Resume
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"></path></svg>
+                </a>
+            </header>
+
+            <div class="analysis-summary-grid">
+                <article class="analysis-hero-card">
+                    <div class="analysis-match-ring" style="--score: {{ [[match_score, 0]|max, 100]|min }}%">
+                        <div>
+                            <strong>{{ '%.2f'|format(match_score) }}%</strong>
+                            <span>resume score</span>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="card-kicker">Target role</span>
+                        <h2>{{ latest_analysis.career_role }}</h2>
+                        <p>{{ latest_analysis.resume_skills|length }} technical skills detected in the latest resume.</p>
+                    </div>
+                </article>
+
+                <article class="analysis-stat-card">
+                    <span class="card-kicker">Matched skills</span>
+                    <strong>{{ matched_count }}</strong>
+                    <p>Skills that align with this role</p>
+                </article>
+                <article class="analysis-stat-card">
+                    <span class="card-kicker">Missing skills</span>
+                    <strong>{{ missing_count }}</strong>
+                    <p>Skills to include in your roadmap</p>
+                </article>
+                <article class="analysis-stat-card">
+                    <span class="card-kicker">Required skills</span>
+                    <strong>{{ total_required }}</strong>
+                    <p>Total skills for this role</p>
+                </article>
+            </div>
+
+            <div class="analysis-content-grid">
+                <section class="analysis-panel">
+                    <div class="card-heading">
+                        <div>
+                            <span class="card-kicker">Detected skills</span>
+                            <h2>Resume skill profile</h2>
+                        </div>
+                    </div>
+                    {% if latest_analysis.resume_skills %}
+                        <div class="analysis-tags">
+                            {% for skill in latest_analysis.resume_skills %}
+                                <span>{{ skill }}</span>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="muted-copy">No technical skills were detected in the resume.</p>
+                    {% endif %}
+                </section>
+
+                <section class="analysis-panel">
+                    <div class="card-heading">
+                        <div>
+                            <span class="card-kicker">Skill gap</span>
+                            <h2>Skill comparison</h2>
+                        </div>
+                    </div>
+                    {% if total_required %}
+                        <div class="skill-chart" aria-label="Matched and missing required skills">
+                            <div class="skill-chart-row">
+                                <div class="skill-chart-label">
+                                    <strong><span class="chart-legend matched" aria-hidden="true"></span>Matched</strong>
+                                    <span>{{ matched_count }} / {{ total_required }} · {{ matched_percentage|round(1) }}%</span>
+                                </div>
+                                <div class="chart-track">
+                                    <span class="chart-bar matched" data-chart-width="{{ matched_percentage }}" style="width: {{ matched_percentage }}%" role="progressbar" aria-label="Matched skills" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ matched_percentage|round(1) }}"></span>
+                                </div>
+                            </div>
+                            <div class="skill-chart-row">
+                                <div class="skill-chart-label">
+                                    <strong><span class="chart-legend missing" aria-hidden="true"></span>Missing</strong>
+                                    <span>{{ missing_count }} / {{ total_required }} · {{ missing_percentage|round(1) }}%</span>
+                                </div>
+                                <div class="chart-track">
+                                    <span class="chart-bar missing" data-chart-width="{{ missing_percentage }}" style="width: {{ missing_percentage }}%" role="progressbar" aria-label="Missing skills" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ missing_percentage|round(1) }}"></span>
+                                </div>
+                            </div>
+                        </div>
+                    {% else %}
+                        <p class="muted-copy chart-empty">No required skills are recorded for this role, so a skill comparison is unavailable.</p>
+                    {% endif %}
+                    <div class="gap-columns">
+                        <div>
+                            <strong>Matched</strong>
+                            {% if latest_analysis.matched_skills %}
+                                <div class="analysis-tags matched">
+                                    {% for skill in latest_analysis.matched_skills %}
+                                        <span>{{ skill }}</span>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <p class="muted-copy">No matched skills recorded.</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <strong>Missing</strong>
+                            {% if latest_analysis.missing_skills %}
+                                <div class="analysis-tags missing">
+                                    {% for skill in latest_analysis.missing_skills %}
+                                        <span>{{ skill }}</span>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <p class="muted-copy">No missing skills recorded.</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </section>
+
+                <section class="analysis-panel career-recommendation-panel">
+                    <div class="card-heading">
+                        <div>
+                            <span class="card-kicker">Career recommendations</span>
+                            <h2>Top matching career roles</h2>
+                        </div>
+                    </div>
+                    {% if latest_analysis.recommendations %}
+                        <div class="recommendation-list">
+                            {% for recommendation in latest_analysis.recommendations %}
+                                <article class="recommendation-row">
+                                    <div>
+                                        <strong>{{ recommendation.career_role }}</strong>
+                                        <p>{{ recommendation.matched_skills|length }} matched · {{ recommendation.missing_skills|length }} missing</p>
+                                        <div class="chart-track recommendation-track">
+                                            <span class="chart-bar career" data-chart-width="{{ recommendation.match_percentage }}" style="width: {{ recommendation.match_percentage }}%" role="progressbar" aria-label="{{ recommendation.career_role }} match" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ '%.2f'|format(recommendation.match_percentage|float) }}"></span>
+                                        </div>
+                                    </div>
+                                    <span>{{ '%.2f'|format(recommendation.match_percentage|float) }}%</span>
+                                </article>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="muted-copy">No career recommendations are available.</p>
+                    {% endif %}
+                </section>
+
+                <section class="analysis-panel">
+                    <div class="card-heading">
+                        <div>
+                            <span class="card-kicker">Learning roadmap</span>
+                            <h2>Personalized stages</h2>
+                        </div>
+                    </div>
+                    {% set stages = latest_analysis.roadmap.roadmap %}
+                    <div class="roadmap-stage-grid">
+                        {% for stage_name, stage_items in stages.items() %}
+                            {% if stage_items %}
+                                <article class="roadmap-stage">
+                                    <span>{{ stage_name }}</span>
+                                    {% for item in stage_items %}
+                                        <div class="roadmap-item">
+                                            <strong>{{ item.topic }}</strong>
+                                            <p>{{ item.description }}</p>
+                                            <small>{{ item.estimated_duration }}</small>
+                                        </div>
+                                    {% endfor %}
+                                </article>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% if not latest_analysis.missing_skills %}
+                        <p class="muted-copy">No additional learning stages are required for the recorded missing skills.</p>
+                    {% endif %}
+                </section>
+            </div>
+
+            <div class="analysis-actions">
+                <a class="primary-button" href="{{ url_for('download_analysis_report') }}">
+                    Download PDF Report
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0 4-4m-4 4-4-4M4 14v3h12v-3"></path></svg>
+                </a>
+                <a class="primary-button" href="{{ url_for('dashboard') }}">View Dashboard</a>
+                <a class="text-button" href="{{ url_for('home') }}#upload">Analyze Another Resume</a>
+            </div>
+        {% else %}
+            <div class="analysis-empty dashboard-empty">
+                <h1>No resume analysis available</h1>
+                <p>Upload a PDF resume and select a career role to generate your first analysis.</p>
+                <a class="primary-button" href="{{ url_for('home') }}#upload">Upload Resume</a>
+            </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,8 @@
+Flask
+Flask-WTF
+pdfplumber
+requests
+python-dotenv
+Werkzeug
+scikit-learn
+reportlab

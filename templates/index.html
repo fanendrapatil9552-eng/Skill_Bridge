@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+
+{% block title %}SkillBridge AI - Intelligent Career Guidance{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="hero-glow hero-glow-one"></div>
+    <div class="hero-glow hero-glow-two"></div>
+    <div class="hero-container">
+        <div class="hero-copy reveal">
+            <div class="eyebrow">
+                <span class="eyebrow-dot"></span>
+                AI-powered career intelligence
+            </div>
+            <h1>Build Your Career with <span>AI-Powered Resume Analysis</span></h1>
+            <p class="hero-text">
+                Discover your strongest skills, identify the gaps holding you back,
+                and receive a personalized roadmap to your ideal career.
+            </p>
+            <div class="hero-actions">
+                <a class="primary-button" href="#upload">
+                    Analyze My Resume
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                        <path d="M4 10h12M11 5l5 5-5 5"></path>
+                    </svg>
+                </a>
+                {% if g.user %}
+                    <a class="text-button" href="{{ url_for('dashboard') }}">Explore dashboard</a>
+                {% else %}
+                    <a class="text-button" href="{{ url_for('login') }}">Log in to your dashboard</a>
+                {% endif %}
+            </div>
+            <div class="hero-trust">
+                <span>Secure PDF analysis</span>
+                <span>Instant skill insights</span>
+            </div>
+        </div>
+
+        <div class="hero-visual reveal" aria-label="Career analysis preview">
+            <div class="analysis-card">
+                <div class="analysis-card-header">
+                    <div>
+                        <span class="card-kicker">Career match</span>
+                        <h2>Python Developer</h2>
+                    </div>
+                    <span class="match-badge">86%</span>
+                </div>
+                <div class="match-progress" aria-label="86 percent career match">
+                    <span></span>
+                </div>
+                <div class="skill-list">
+                    <div class="skill-row">
+                        <span>Python</span>
+                        <span class="skill-status matched">Matched</span>
+                    </div>
+                    <div class="skill-row">
+                        <span>SQL</span>
+                        <span class="skill-status matched">Matched</span>
+                    </div>
+                    <div class="skill-row">
+                        <span>Flask</span>
+                        <span class="skill-status learning">To learn</span>
+                    </div>
+                </div>
+                <div class="next-step">
+                    <span class="next-icon" aria-hidden="true">AI</span>
+                    <div>
+                        <small>Recommended next step</small>
+                        <strong>Complete Flask fundamentals</strong>
+                    </div>
+                </div>
+            </div>
+            <div class="floating-chip chip-skills">
+                <span>12</span>
+                Skills found
+            </div>
+            <div class="floating-chip chip-ready">
+                <span>Ready</span>
+                Career roadmap
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="upload-section" id="upload">
+    <div class="section-container upload-container reveal">
+        <div class="upload-heading">
+            <span class="section-kicker">Start your analysis</span>
+            <h2>Upload Your Resume</h2>
+            <p>Upload a PDF resume and let SkillBridge identify your career potential.</p>
+        </div>
+
+        {% if g.user %}
+            <form class="upload-form" action="{{ url_for('upload_resume') }}" method="post" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="drop-zone" for="resume">
+                    <input type="file" id="resume" name="resume" accept=".pdf,application/pdf" required>
+                    <span class="upload-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M12 16V4m0 0L7 9m5-5 5 5"></path>
+                            <path d="M5 14v4h14v-4"></path>
+                        </svg>
+                    </span>
+                    <strong class="file-title">Drop your resume here or browse</strong>
+                    <span class="file-help">PDF format only - Maximum size 5 MB</span>
+                </label>
+                <div class="upload-actions">
+                    <label for="career_role">Target career role</label>
+                    <select id="career_role" name="career_role" class="career-select" required>
+                        <option value="">Select a career role</option>
+                        {% for role in career_roles %}
+                            <option value="{{ role }}">{{ role }}</option>
+                        {% endfor %}
+                    </select>
+                    <button class="primary-button upload-button" type="submit">
+                        Analyze My Resume
+                        <svg viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M4 10h12M11 5l5 5-5 5"></path>
+                        </svg>
+                    </button>
+                </div>
+            </form>
+        {% else %}
+            <div class="upload-auth-prompt">
+                <p>Create an account or log in to upload a resume and view your private analysis.</p>
+                <p>Available career roles: {{ career_roles|join(", ") }}</p>
+                {% if skills %}
+                    <p>Skills in the analysis catalog: {{ skills|join(", ") }}</p>
+                {% endif %}
+                <div>
+                    <a class="primary-button" href="{{ url_for('register') }}">Create account</a>
+                    <a class="text-button" href="{{ url_for('login') }}">Already registered? Log in</a>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="features-section" id="features">
+    <div class="section-container">
+        <div class="section-heading reveal">
+            <span class="section-kicker">One platform, every next step</span>
+            <h2>Turn Your Resume into a Career Plan</h2>
+            <p>SkillBridge transforms profile data into clear, actionable career insights.</p>
+        </div>
+
+        <div class="feature-grid">
+            <article class="feature-card reveal">
+                <div class="feature-icon purple" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M9 3h6v4H9zM7 7h10v14H7z"></path><path d="M10 12h4M10 16h4"></path></svg>
+                </div>
+                <h3>Resume Analysis</h3>
+                <p>Extract and understand the technical skills and strengths within your resume.</p>
+            </article>
+
+            <article class="feature-card reveal">
+                <div class="feature-icon blue" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"></circle><path d="M12 7v5l3 2"></path></svg>
+                </div>
+                <h3>Skill Gap Analysis</h3>
+                <p>Compare your skills with role requirements and clearly see what needs improvement.</p>
+            </article>
+
+            <article class="feature-card reveal">
+                <div class="feature-icon cyan" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 3 5 7v10l7 4 7-4V7z"></path><path d="m9 12 2 2 4-5"></path></svg>
+                </div>
+                <h3>Career Recommendations</h3>
+                <p>Discover the most compatible careers ranked by your existing strengths.</p>
+            </article>
+
+            <article class="feature-card reveal">
+                <div class="feature-icon indigo" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M4 18h16M6 18V9l6-4 6 4v9"></path><path d="M9 18v-5h6v5"></path></svg>
+                </div>
+                <h3>Learning Roadmap</h3>
+                <p>Follow a structured plan organized from beginner concepts to practical projects.</p>
+            </article>
+        </div>
+    </div>
+</section>
+
+<section class="cta-section">
+    <div class="section-container cta-container reveal">
+        <div>
+            <span class="section-kicker">Your next move starts here</span>
+            <h2>Ready to discover your career direction?</h2>
+        </div>
+        <a class="primary-button" href="#upload">
+            Analyze My Resume
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M4 10h12M11 5l5 5-5 5"></path>
+            </svg>
+        </a>
+    </div>
+</section>
+{% endblock %}
