@@ -1,4 +1,6 @@
+import os
 import re
+import runpy
 import sqlite3
 import tempfile
 import unittest
@@ -14,7 +16,6 @@ from werkzeug.security import check_password_hash
 import database.db as database_db
 from app import create_app
 from config import Config
-from database.migrate_auth import migrate_auth_schema
 
 
 CSRF_TOKEN_PATTERN = re.compile(r'name="csrf_token" value="([^"]+)"')
@@ -36,7 +37,6 @@ class AuthenticationTests(unittest.TestCase):
         self.addCleanup(self.database_path_patch.stop)
 
         database_db.initialize_database()
-        migrate_auth_schema(self.database_path)
 
         test_config = type(
             "TestConfig",
@@ -85,13 +85,21 @@ class AuthenticationTests(unittest.TestCase):
         return buffer.getvalue()
 
     def upload_resume(self, client, filename, text, role):
+        return self.upload_resume_bytes(
+            client,
+            filename,
+            self.make_resume_pdf(text),
+            role,
+        )
+
+    def upload_resume_bytes(self, client, filename, contents, role):
         token = self.csrf_token(client, "/upload")
         return client.post(
             "/upload",
             data={
                 "csrf_token": token,
                 "career_role": role,
-                "resume": (BytesIO(self.make_resume_pdf(text)), filename),
+                "resume": (BytesIO(contents), filename),
             },
             content_type="multipart/form-data",
         )
@@ -441,6 +449,182 @@ class AuthenticationTests(unittest.TestCase):
                     ("bob@example.test", 1),
                 ],
             )
+
+    def test_malformed_pdf_upload_is_rejected_without_persisting_data(self):
+        client = self.app.test_client()
+        self.assertEqual(
+            self.register(client, "Alice Example", "alice@example.test").status_code,
+            302,
+        )
+
+        response = self.upload_resume_bytes(
+            client,
+            "malformed.pdf",
+            b"%PDF-1.7\nnot a valid PDF document",
+            "Python Developer",
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.headers["Location"].endswith("/upload"))
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM resumes").fetchone()[0],
+                0,
+            )
+        self.assertEqual(list(self.upload_path.iterdir()), [])
+
+    def test_non_pdf_upload_is_rejected_without_persisting_data(self):
+        client = self.app.test_client()
+        self.assertEqual(
+            self.register(client, "Alice Example", "alice@example.test").status_code,
+            302,
+        )
+
+        response = self.upload_resume_bytes(
+            client,
+            "resume.txt",
+            b"This is not a PDF.",
+            "Python Developer",
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.headers["Location"].endswith("/upload"))
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM resumes").fetchone()[0],
+                0,
+            )
+        self.assertEqual(list(self.upload_path.iterdir()), [])
+
+    def test_unsafe_filename_is_sanitized_and_stays_in_temporary_folder(self):
+        client = self.app.test_client()
+        self.assertEqual(
+            self.register(client, "Alice Example", "alice@example.test").status_code,
+            302,
+        )
+
+        response = self.upload_resume(
+            client,
+            "../../unsafe_resume.pdf",
+            "Python Flask SQL Git",
+            "Python Developer",
+        )
+
+        self.assertEqual(response.status_code, 302)
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            saved_filename = connection.execute(
+                "SELECT filename FROM resumes"
+            ).fetchone()[0]
+        self.assertEqual(saved_filename, "unsafe_resume.pdf")
+
+        saved_files = list(self.upload_path.iterdir())
+        self.assertEqual(len(saved_files), 1)
+        self.assertEqual(saved_files[0].resolve().parent, self.upload_path.resolve())
+        self.assertTrue(saved_files[0].name.endswith("_unsafe_resume.pdf"))
+
+    def test_oversized_upload_is_rejected_without_persisting_file_or_resume(self):
+        client = self.app.test_client()
+        self.assertEqual(
+            self.register(client, "Alice Example", "alice@example.test").status_code,
+            302,
+        )
+        token = self.csrf_token(client, "/upload")
+
+        response = client.post(
+            "/upload",
+            data={
+                "csrf_token": token,
+                "career_role": "Python Developer",
+                "resume": (
+                    BytesIO(b"%PDF-" + b"x" * (5 * 1024 * 1024 + 1)),
+                    "oversized.pdf",
+                ),
+            },
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+
+        self.assertIn(
+            b"The uploaded resume exceeds the 5 MB size limit.",
+            response.data,
+        )
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            self.assertEqual(
+                connection.execute("SELECT COUNT(*) FROM resumes").fetchone()[0],
+                0,
+            )
+        self.assertEqual(list(self.upload_path.iterdir()), [])
+
+    def test_csrf_is_required_for_registration_login_and_upload_posts(self):
+        registration_response = self.client.post(
+            "/register",
+            data={
+                "name": "Alice Example",
+                "email": "alice@example.test",
+                "password": "StrongPassword123",
+                "confirm_password": "StrongPassword123",
+            },
+        )
+        login_response = self.client.post(
+            "/login",
+            data={
+                "email": "alice@example.test",
+                "password": "StrongPassword123",
+            },
+        )
+        self.assertEqual(registration_response.status_code, 400)
+        self.assertEqual(login_response.status_code, 400)
+
+        client = self.app.test_client()
+        self.assertEqual(
+            self.register(client, "Alice Example", "alice@example.test").status_code,
+            302,
+        )
+        upload_response = client.post(
+            "/upload",
+            data={
+                "career_role": "Python Developer",
+                "resume": (
+                    BytesIO(self.make_resume_pdf("Python Flask SQL Git")),
+                    "resume.pdf",
+                ),
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(upload_response.status_code, 400)
+        self.assertEqual(list(self.upload_path.iterdir()), [])
+
+    def test_sqlite_connection_enforces_foreign_keys(self):
+        with closing(database_db.get_connection()) as connection:
+            self.assertEqual(
+                connection.execute("PRAGMA foreign_keys").fetchone()[0],
+                1,
+            )
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
+                    """
+                    INSERT INTO resumes (user_id, filename, extracted_text)
+                    VALUES (?, ?, ?)
+                    """,
+                    (-1, "orphan.pdf", "orphaned resume"),
+                )
+
+    def test_production_configuration_enables_secure_session_cookie(self):
+        with patch.dict(
+            os.environ,
+            {
+                "APP_ENV": "production",
+                "SECRET_KEY": "test-production-secret",
+            },
+        ):
+            config_namespace = runpy.run_path(
+                str(Path(__file__).resolve().parents[1] / "config.py")
+            )
+
+        self.assertIs(
+            config_namespace["Config"].SESSION_COOKIE_SECURE,
+            True,
+        )
 
 
 if __name__ == "__main__":
