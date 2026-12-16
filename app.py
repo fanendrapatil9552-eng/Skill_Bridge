@@ -5,6 +5,7 @@ from functools import wraps
 from io import BytesIO
 from pathlib import Path
 import re
+import secrets
 from uuid import uuid4
 import json
 import sqlite3
@@ -23,16 +24,23 @@ from flask import (
     url_for,
 )
 from flask_wtf.csrf import CSRFProtect
+from redis import Redis
+from redis.exceptions import RedisError
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 
 from config import Config
 from database.db import get_connection
+from modules.login_rate_limiter import (
+    MemoryLoginRateLimiter,
+    RedisLoginRateLimiter,
+)
 from modules.resume_parser import extract_resume_text
 from modules.skill_extractor import extract_skills
 from modules.skill_gap_analyzer import analyze_skill_gap
@@ -44,6 +52,44 @@ from werkzeug.security import check_password_hash, generate_password_hash
 ALLOWED_PDF_EXTENSIONS = {"pdf"}
 MIN_PASSWORD_LENGTH = 10
 MAX_PASSWORD_LENGTH = 128
+DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_urlsafe(32))
+
+
+def _create_login_rate_limiter(app):
+    """Create the configured limiter without production memory fallbacks."""
+    settings = (
+        app.config["LOGIN_RATE_LIMIT_ACCOUNT_ATTEMPTS"],
+        app.config["LOGIN_RATE_LIMIT_IP_ATTEMPTS"],
+        app.config["LOGIN_RATE_LIMIT_WINDOW_SECONDS"],
+        app.config["SECRET_KEY"],
+    )
+    app_environment = app.config["APP_ENV"]
+
+    if app_environment == "production":
+        redis_url = app.config.get("LOGIN_RATE_LIMIT_REDIS_URL")
+        if not redis_url:
+            raise RuntimeError(
+                "LOGIN_RATE_LIMIT_REDIS_URL must be configured in production."
+            )
+
+        try:
+            redis_client = Redis.from_url(
+                redis_url,
+                socket_connect_timeout=3,
+                socket_timeout=3,
+            )
+            redis_client.ping()
+        except (RedisError, ValueError) as error:
+            raise RuntimeError(
+                "Unable to connect to the configured login rate-limit Redis store."
+            ) from error
+
+        return RedisLoginRateLimiter(redis_client, *settings)
+
+    if app_environment in {"development", "testing"}:
+        return MemoryLoginRateLimiter(*settings)
+
+    raise RuntimeError("APP_ENV must be development, testing, or production.")
 
 
 def login_required(view):
@@ -353,7 +399,11 @@ def _build_analysis_pdf(latest_resume, latest_analysis):
         ])
     if len(recommendation_rows) == 1:
         recommendation_rows.append([
-            safe_paragraph("No career recommendations available.", "ReportSmall"),
+            safe_paragraph(
+                "No suitable career roles match the skills currently detected "
+                "in this resume.",
+                "ReportSmall",
+            ),
             "", "", "",
         ])
     recommendations_table = Table(
@@ -416,11 +466,40 @@ def create_app(config_class=Config) -> Flask:
     """Create and configure the SkillBridge Flask application."""
     app = Flask(__name__)
     app.config.from_object(config_class)
+    app.extensions["login_rate_limiter"] = _create_login_rate_limiter(app)
+
+    trusted_proxy_count = app.config["TRUSTED_PROXY_COUNT"]
+    if trusted_proxy_count:
+        app.wsgi_app = ProxyFix(
+            app.wsgi_app,
+            x_for=trusted_proxy_count,
+        )
+
     csrf = CSRFProtect()
     csrf.init_app(app)
 
     upload_folder = Path(app.config["UPLOAD_FOLDER"])
     upload_folder.mkdir(parents=True, exist_ok=True)
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Content-Security-Policy"] = "; ".join(
+            (
+                "default-src 'self'",
+                "base-uri 'self'",
+                "object-src 'none'",
+                "frame-ancestors 'self'",
+                "form-action 'self'",
+                "script-src 'self'",
+                "style-src 'self'",
+                "img-src 'self'",
+                "font-src 'self'",
+                "connect-src 'self'",
+            )
+        )
+        return response
 
     @app.before_request
     def load_authenticated_user():
@@ -538,8 +617,13 @@ def create_app(config_class=Config) -> Flask:
 
         email = ""
         if request.method == "POST":
-            email = request.form.get("email", "").strip().lower()
+            email = request.form.get("email", "").strip().casefold()
             password = request.form.get("password", "")
+
+            limiter = app.extensions["login_rate_limiter"]
+            if not limiter.allow_attempt(request.remote_addr, email):
+                flash("Invalid email or password.", "error")
+                return render_template("login.html", email=email)
 
             with closing(get_connection()) as connection:
                 user_row = connection.execute(
@@ -551,16 +635,29 @@ def create_app(config_class=Config) -> Flask:
                     (email,),
                 ).fetchone()
 
+            stored_hash = (
+                user_row["password_hash"]
+                if user_row is not None and user_row["password_hash"]
+                else DUMMY_PASSWORD_HASH
+            )
+            candidate_password = (
+                password if len(password) <= MAX_PASSWORD_LENGTH else ""
+            )
+            password_matches = check_password_hash(
+                stored_hash,
+                candidate_password,
+            )
             if (
                 user_row is None
                 or not user_row["password_hash"]
                 or not password
                 or len(password) > MAX_PASSWORD_LENGTH
-                or not check_password_hash(user_row["password_hash"], password)
+                or not password_matches
             ):
                 flash("Invalid email or password.", "error")
                 return render_template("login.html", email=email)
 
+            limiter.record_success(email)
             session.clear()
             session["user_id"] = user_row["id"]
             session.permanent = True
@@ -907,7 +1004,10 @@ def create_app(config_class=Config) -> Flask:
         except sqlite3.Error:
             if "saved_path" in locals():
                 saved_path.unlink(missing_ok=True)
-            flash("The analysis could not be saved to the database.", "error")
+            flash(
+                "The resume analysis could not be completed. Please try again.",
+                "error",
+            )
             return redirect(url_for("upload_resume"))
         except Exception:
             flash("An unexpected upload error occurred.", "error")

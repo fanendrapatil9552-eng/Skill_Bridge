@@ -29,7 +29,7 @@
 
             <div class="analysis-summary-grid">
                 <article class="analysis-hero-card">
-                    <div class="analysis-match-ring" style="--score: {{ [[match_score, 0]|max, 100]|min }}%">
+                    <div class="analysis-match-ring" data-score="{{ [[match_score, 0]|max, 100]|min }}">
                         <div>
                             <strong>{{ '%.2f'|format(match_score) }}%</strong>
                             <span>resume score</span>
@@ -93,7 +93,7 @@
                                     <span>{{ matched_count }} / {{ total_required }} · {{ matched_percentage|round(1) }}%</span>
                                 </div>
                                 <div class="chart-track">
-                                    <span class="chart-bar matched" data-chart-width="{{ matched_percentage }}" style="width: {{ matched_percentage }}%" role="progressbar" aria-label="Matched skills" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ matched_percentage|round(1) }}"></span>
+                                    <span class="chart-bar matched" data-chart-width="{{ matched_percentage }}" role="progressbar" aria-label="Matched skills" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ matched_percentage|round(1) }}"></span>
                                 </div>
                             </div>
                             <div class="skill-chart-row">
@@ -102,7 +102,7 @@
                                     <span>{{ missing_count }} / {{ total_required }} · {{ missing_percentage|round(1) }}%</span>
                                 </div>
                                 <div class="chart-track">
-                                    <span class="chart-bar missing" data-chart-width="{{ missing_percentage }}" style="width: {{ missing_percentage }}%" role="progressbar" aria-label="Missing skills" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ missing_percentage|round(1) }}"></span>
+                                    <span class="chart-bar missing" data-chart-width="{{ missing_percentage }}" role="progressbar" aria-label="Missing skills" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ missing_percentage|round(1) }}"></span>
                                 </div>
                             </div>
                         </div>
@@ -152,7 +152,7 @@
                                         <strong>{{ recommendation.career_role }}</strong>
                                         <p>{{ recommendation.matched_skills|length }} matched · {{ recommendation.missing_skills|length }} missing</p>
                                         <div class="chart-track recommendation-track">
-                                            <span class="chart-bar career" data-chart-width="{{ recommendation.match_percentage }}" style="width: {{ recommendation.match_percentage }}%" role="progressbar" aria-label="{{ recommendation.career_role }} match" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ '%.2f'|format(recommendation.match_percentage|float) }}"></span>
+                                            <span class="chart-bar career" data-chart-width="{{ recommendation.match_percentage }}" role="progressbar" aria-label="{{ recommendation.career_role }} match" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ '%.2f'|format(recommendation.match_percentage|float) }}"></span>
                                         </div>
                                     </div>
                                     <span>{{ '%.2f'|format(recommendation.match_percentage|float) }}%</span>
@@ -160,7 +160,7 @@
                             {% endfor %}
                         </div>
                     {% else %}
-                        <p class="muted-copy">No career recommendations are available.</p>
+                        <p class="muted-copy">No suitable career roles match the skills currently detected in this resume.</p>
                     {% endif %}
                 </section>
 

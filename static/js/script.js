@@ -58,18 +58,35 @@ document.addEventListener("DOMContentLoaded", () => {
         revealElements.forEach((element) => element.classList.add("is-visible"));
     }
 
+    const scoreRing = document.querySelector("[data-score]");
+    if (scoreRing) {
+        const score = Number(scoreRing.dataset.score);
+        if (Number.isFinite(score)) {
+            scoreRing.style.setProperty(
+                "--score",
+                `${Math.min(100, Math.max(0, score))}%`
+            );
+        }
+    }
+
     const chartBars = document.querySelectorAll("[data-chart-width]");
-    if (
-        chartBars.length &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
+    if (chartBars.length) {
+        const prefersReducedMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+        ).matches;
         chartBars.forEach((bar) => {
             const targetWidth = Number(bar.dataset.chartWidth);
             if (!Number.isFinite(targetWidth)) return;
 
+            const width = `${Math.min(100, Math.max(0, targetWidth))}%`;
+            if (prefersReducedMotion) {
+                bar.style.width = width;
+                return;
+            }
+
             bar.style.width = "0%";
             requestAnimationFrame(() => {
-                bar.style.width = `${Math.min(100, Math.max(0, targetWidth))}%`;
+                bar.style.width = width;
             });
         });
     }

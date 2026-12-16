@@ -1,8 +1,8 @@
-Flask
-Flask-WTF
-pdfplumber
-requests
-python-dotenv
-Werkzeug
-scikit-learn
-reportlab
+Flask==3.1.3
+Flask-WTF==1.3.0
+pdfplumber==0.11.11
+pypdfium2==5.15.2
+python-dotenv==1.2.4
+Werkzeug==3.1.9
+reportlab==5.1.3
+redis==8.2.0
