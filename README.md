@@ -96,29 +96,34 @@ Runtime data is kept separately from the source structure: the SQLite database i
 
 ## Installation and Setup (Windows PowerShell)
 
-Open PowerShell in the project root and create the project-local virtual environment:
+Open PowerShell and navigate to the project root:
 
 ```powershell
-python -m venv .venv
+Set-Location "D:\SkillBridge"
+```
+
+Activate the existing project virtual environment:
+
+```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
-Install the base project dependencies:
+Verify the Python interpreter:
+
+```powershell
+python -c "import sys; print(sys.executable)"
+```
+
+Install the project dependencies:
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-Initialize the SQLite schema and seed the career catalog. This step is required before the application can use the database:
+Initialize the database only if it has not already been initialized:
 
 ```powershell
 python -c "from database.db import initialize_database; initialize_database()"
-```
-
-For an existing database created by an older version of the project, the explicit authentication migration is available. Run it only when upgrading such a database, after initializing the base schema:
-
-```powershell
-python -m database.migrate_auth
 ```
 
 ## Run the Flask Application
@@ -197,3 +202,5 @@ OCR processing is bounded by page, image-size, and time limits. If OCR is unavai
 - Add multilingual OCR and broader language-specific skill taxonomies.
 - Add further role-specific explanations and learning resources to roadmap items.
 
+#   S k i l l _ B r i d g e  
+ 
