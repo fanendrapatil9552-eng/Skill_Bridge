@@ -202,5 +202,4 @@ OCR processing is bounded by page, image-size, and time limits. If OCR is unavai
 - Add multilingual OCR and broader language-specific skill taxonomies.
 - Add further role-specific explanations and learning resources to roadmap items.
 
-#   S k i l l _ B r i d g e  
- 
+#
